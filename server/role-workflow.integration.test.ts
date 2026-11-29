@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 import { adminRouter } from "./adminRouter";
 import { companyRouter } from "./companyRouter";
 import { jobSeekerRouter } from "./jobSeekerRouter";
-import { getAdminByEmail, getCompanyById, getJobSeekerById } from "./db";
+import {
+  getAdminByEmail,
+  getApplicationsByJobSeeker,
+  getCompanyById,
+  getJobSeekerById,
+} from "./db";
 import type { TrpcContext } from "./_core/context";
 
 function createContext(overrides: Partial<TrpcContext> = {}): TrpcContext {
@@ -26,6 +31,18 @@ describe("preserved role workflows", () => {
     const applications = await caller.applications.mine();
 
     expect(applications.some((application) => application.jobId === 13)).toBe(true);
+  });
+
+  it("includes the company logo on job-seeker application records", async () => {
+    const applications = await getApplicationsByJobSeeker(2);
+    const application = applications.find((item) => item.companyId === 7);
+
+    expect(application).toBeDefined();
+    expect(application?.companyName).toBe("KMD College");
+    expect(application?.logoUrl).toBe("/manus-storage/company-7-kmd-college_cd2efa4e.png");
+    expect(application?.companyDescription).toBeTruthy();
+    expect(application?.companyIndustry).toBeTruthy();
+    expect(application?.companyTown).toBeTruthy();
   });
 
   it("enforces duplicate-safe registration through both public account routes without creating records", async () => {

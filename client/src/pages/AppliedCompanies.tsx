@@ -6,6 +6,13 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
   Briefcase,
   Building2,
   MapPin,
@@ -15,11 +22,14 @@ import {
   ArrowRight,
   FileText,
   XCircle,
+  Globe,
+  Phone,
 } from "lucide-react";
 import { useLocation } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { toast } from "sonner";
 import { JobSeekerApplicationChat } from "@/components/ApplicationChatDialog";
+import { useState } from "react";
 
 const statusStyles: Record<string, string> = {
   submitted: "bg-amber-100 text-amber-700 border-amber-200",
@@ -48,6 +58,122 @@ function formatDate(value: Date | string | null | undefined) {
   });
 }
 
+function CompanyLogo({
+  companyName,
+  logoUrl,
+  className,
+}: {
+  companyName: string;
+  logoUrl: string | null;
+  className?: string;
+}) {
+  const [imageFailed, setImageFailed] = useState(false);
+
+  return (
+    <div
+      className={`flex items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-primary to-accent text-white font-bold shadow-lg ${className ?? ""}`}
+    >
+      {logoUrl && !imageFailed ? (
+        <img
+          src={logoUrl}
+          alt={`${companyName} logo`}
+          className="h-full w-full object-contain bg-white"
+          onError={() => setImageFailed(true)}
+        />
+      ) : (
+        <span>{getInitials(companyName)}</span>
+      )}
+    </div>
+  );
+}
+
+function ApplicationCompanyProfile({
+  companyName,
+  logoUrl,
+  description,
+  website,
+  industry,
+  town,
+  phone,
+}: {
+  companyName: string;
+  logoUrl: string | null;
+  description: string | null;
+  website: string | null;
+  industry: string | null;
+  town: string | null;
+  phone: string | null;
+}) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={() => setOpen(true)}
+        className="border-2 border-primary/25 text-primary hover:border-primary/50 hover:bg-primary/5"
+      >
+        <Building2 className="w-4 h-4" />
+        View company profile
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <div className="flex items-center gap-4 pr-6 text-left">
+              <CompanyLogo
+                companyName={companyName}
+                logoUrl={logoUrl}
+                className="h-16 w-16 shrink-0 text-xl"
+              />
+              <div className="min-w-0">
+                <DialogTitle className="text-2xl">{companyName}</DialogTitle>
+                <DialogDescription className="mt-1">
+                  {industry || "Approved employer"}
+                </DialogDescription>
+              </div>
+            </div>
+          </DialogHeader>
+
+          <div className="space-y-4 text-sm">
+            <div className="flex flex-wrap gap-x-5 gap-y-2 text-muted-foreground">
+              {town && (
+                <span className="inline-flex items-center gap-1.5">
+                  <MapPin className="h-4 w-4 text-primary" />
+                  {town}
+                </span>
+              )}
+              {phone && (
+                <span className="inline-flex items-center gap-1.5">
+                  <Phone className="h-4 w-4 text-primary" />
+                  {phone}
+                </span>
+              )}
+            </div>
+            {description ? (
+              <p className="leading-relaxed text-muted-foreground">{description}</p>
+            ) : (
+              <p className="text-muted-foreground">This company has not added a description yet.</p>
+            )}
+            {website && (
+              <a
+                href={website}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-2 font-medium text-primary hover:text-accent"
+              >
+                <Globe className="h-4 w-4" />
+                Visit company website
+              </a>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
 export default function AppliedCompanies() {
   const { jobSeeker, loading } = useJobSeekerAuth();
   const [, setLocation] = useLocation();
@@ -58,11 +184,13 @@ export default function AppliedCompanies() {
   });
   const chatsQuery = trpc.jobSeeker.applications.chat.list.useQuery(undefined, {
     enabled: Boolean(jobSeeker),
+    refetchInterval: jobSeeker ? 5000 : false,
+    refetchOnWindowFocus: true,
   });
   const applications = applicationsQuery.data ?? [];
-  const chatsByApplication = new Map(
-    (chatsQuery.data ?? []).map((chat) => [chat.applicationId, chat])
-  );
+  const chats = chatsQuery.data ?? [];
+  const chatsByApplication = new Map(chats.map((chat) => [chat.applicationId, chat]));
+  const hasUnreadApplicationMessages = chats.some((chat) => chat.unread > 0);
 
   const withdrawMutation = trpc.jobSeeker.applications.withdraw.useMutation({
     onSuccess: async () => {
@@ -121,6 +249,13 @@ export default function AppliedCompanies() {
               <div className="inline-flex items-center gap-2 bg-primary/10 text-primary font-semibold px-4 py-1.5 rounded-full mb-4">
                 <Briefcase className="w-4 h-4" />
                 Your Applications
+                {hasUnreadApplicationMessages && (
+                  <span
+                    className="h-2.5 w-2.5 rounded-full bg-red-500"
+                    aria-label="Unread company message"
+                    title="Unread company message"
+                  />
+                )}
               </div>
               <h1 className="text-3xl md:text-4xl font-bold text-foreground mb-2">
                 Jobs You've{" "}
@@ -151,9 +286,11 @@ export default function AppliedCompanies() {
                     className="p-6 bg-white border-2 border-secondary/20 hover:border-primary/40 hover:shadow-xl transition-all duration-300 group"
                   >
                     <div className="flex items-start gap-4">
-                      <div className="w-14 h-14 rounded-xl bg-gradient-to-br from-primary to-accent flex items-center justify-center text-white font-bold text-lg shadow-lg shrink-0 group-hover:scale-110 transition-transform duration-300">
-                        {getInitials(app.companyName)}
-                      </div>
+                      <CompanyLogo
+                        companyName={app.companyName}
+                        logoUrl={app.logoUrl}
+                        className="h-14 w-14 shrink-0 border-2 border-secondary/30 text-lg transition-transform duration-300 group-hover:scale-110"
+                      />
                       <div className="flex-1 min-w-0">
                         <div className="flex items-start justify-between gap-3 flex-wrap">
                           <div>
@@ -207,6 +344,15 @@ export default function AppliedCompanies() {
                               Cover letter attached
                             </span>
                           )}
+                          <ApplicationCompanyProfile
+                            companyName={app.companyName}
+                            logoUrl={app.logoUrl}
+                            description={app.companyDescription}
+                            website={app.companyWebsite}
+                            industry={app.companyIndustry}
+                            town={app.companyTown}
+                            phone={app.companyPhone}
+                          />
                           {chatsByApplication.has(app.id) && (
                             <JobSeekerApplicationChat
                               applicationId={app.id}

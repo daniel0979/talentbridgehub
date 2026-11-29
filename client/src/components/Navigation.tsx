@@ -16,6 +16,7 @@ import { Menu, X, ChevronDown, User, Briefcase, Building2, LogOut } from "lucide
 import { useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
 import AuthModal from "./AuthModal";
+import { trpc } from "@/lib/trpc";
 
 export default function Navigation() {
   const { isAuthenticated, logout } = useAuth();
@@ -34,6 +35,14 @@ const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [location, setLocation] = useLocation();
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [findWorkDropdown, setFindWorkDropdown] = useState(false);
+  const applicationChatsQuery = trpc.jobSeeker.applications.chat.list.useQuery(undefined, {
+    enabled: Boolean(isJobSeekerAuthenticated && jobSeeker),
+    refetchInterval: isJobSeekerAuthenticated && jobSeeker ? 5000 : false,
+    refetchOnWindowFocus: true,
+  });
+  const hasUnreadApplicationMessages = (applicationChatsQuery.data ?? []).some(
+    (chat) => chat.unread > 0
+  );
 
   useEffect(() => {
     const handleScroll = () => {
@@ -257,17 +266,26 @@ const handleJobSeekerLogout = async () => {
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button className="flex items-center gap-2.5 rounded-full px-2 py-1.5 transition-all duration-300 hover:bg-white/10 cursor-pointer">
-                    <Avatar className="w-9 h-9 border-2 border-white/60 shadow-md">
-                      {jobSeeker.photoUrl ? (
-                        <AvatarImage
-                          src={jobSeeker.photoUrl}
-                          alt={jobSeeker.name}
+                    <span className="relative inline-flex">
+                      <Avatar className="w-9 h-9 border-2 border-white/60 shadow-md">
+                        {jobSeeker.photoUrl ? (
+                          <AvatarImage
+                            src={jobSeeker.photoUrl}
+                            alt={jobSeeker.name}
+                          />
+                        ) : null}
+                        <AvatarFallback className="bg-gradient-to-br from-primary to-accent text-white text-sm font-bold">
+                          {jobSeekerInitials}
+                        </AvatarFallback>
+                      </Avatar>
+                      {hasUnreadApplicationMessages && (
+                        <span
+                          className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border-2 border-white bg-red-500"
+                          aria-label="Unread company message"
+                          title="Unread company message"
                         />
-                      ) : null}
-                      <AvatarFallback className="bg-gradient-to-br from-primary to-accent text-white text-sm font-bold">
-                        {jobSeekerInitials}
-                      </AvatarFallback>
-                    </Avatar>
+                      )}
+                    </span>
                     <span
                       className={`hidden lg:inline font-semibold text-sm ${
                         scrolled ? "text-white" : "text-foreground"
@@ -305,7 +323,14 @@ const handleJobSeekerLogout = async () => {
                   <Link href="/profile/applications">
                     <DropdownMenuItem className="cursor-pointer gap-2">
                       <Briefcase className="w-4 h-4" />
-                      Your Applied Companies
+                      <span className="flex-1">Your Applied Companies</span>
+                      {hasUnreadApplicationMessages && (
+                        <span
+                          className="h-2.5 w-2.5 rounded-full bg-red-500"
+                          aria-label="Unread company message"
+                          title="Unread company message"
+                        />
+                      )}
                     </DropdownMenuItem>
                   </Link>
                   <DropdownMenuSeparator />
@@ -557,7 +582,14 @@ const handleJobSeekerLogout = async () => {
                         onClick={() => setMobileMenuOpen(false)}
                       >
                         <Briefcase className="w-4 h-4" />
-                        Your Applied Companies
+                        <span className="flex-1">Your Applied Companies</span>
+                        {hasUnreadApplicationMessages && (
+                          <span
+                            className="h-2.5 w-2.5 rounded-full bg-red-500"
+                            aria-label="Unread company message"
+                            title="Unread company message"
+                          />
+                        )}
                       </span>
                     </Link>
                     <Button

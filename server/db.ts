@@ -2196,6 +2196,11 @@ export async function getApplicationsByJobSeeker(jobSeekerId: number) {
         companyId: companies.id,
         companyName: companies.name,
         logoUrl: companies.logoUrl,
+        companyDescription: companies.description,
+        companyWebsite: companies.website,
+        companyIndustry: companies.industry,
+        companyTown: companies.town,
+        companyPhone: companies.phone,
       })
       .from(applications)
       .innerJoin(jobs, eq(applications.jobId, jobs.id))
